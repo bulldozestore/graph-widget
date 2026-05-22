@@ -1,4 +1,4 @@
-/* performance_page/widgets/graph_widget.rs
+/* src/widget.rs
  *
  * Copyright 2026 Mission Center Developers
  *
@@ -23,7 +23,6 @@ use std::cell::Cell;
 use glib::{ParamSpec, Properties, Value};
 use gtk::gdk;
 use gtk::gdk::prelude::*;
-use gtk::gio;
 use gtk::glib;
 use gtk::glib::g_warning;
 use gtk::glib::subclass::prelude::*;
@@ -37,9 +36,11 @@ use gtk::subclass::prelude::*;
 use gtk::Snapshot;
 use gtk::TextDirection;
 
-use crate::performance_page::widgets::graph_widget_utils::{
+use crate::dataset::{
     AnimationFrame, DatasetGroup, FillingSettings, RoundingSettings, ScalingSettings,
 };
+
+const GRAPH_RADIUS: f32 = 7.;
 
 // no faster than 200 Hz. if everything is going according to plan, we expect two animation frames in quick succession at the start of a new cycle and want to prevent rendering twice
 const ANIMATION_LOCKOUT: f32 = 0.005;
@@ -52,7 +53,6 @@ const GRID_HORIZONTAL_LINE_IDEAL_PIXEL_WIDTH: f32 = 50.;
 
 mod imp {
     use super::*;
-    use crate::performance_page::widgets::GRAPH_RADIUS;
 
     #[derive(Properties)]
     #[properties(wrapper_type = super::GraphWidget)]
@@ -80,7 +80,6 @@ mod imp {
         pub force_vertical_line_count_divisible_by: Cell<f32>,
         #[property(get, set)]
         pub force_horizontal_line_count_divisible_by: Cell<f32>,
-        pub settings_inited: Cell<bool>,
         pub scroll_offset: Cell<u32>,
         prev_size: Cell<(i32, i32)>,
 
@@ -104,7 +103,6 @@ mod imp {
                 force_horizontal_line_count_divisible_by: Cell::new(2.),
                 force_vertical_line_count_divisible_by: Cell::new(1.),
                 grid_visible: Cell::new(true),
-                settings_inited: Cell::new(false),
                 scroll_offset: Cell::new(0),
                 prev_size: Cell::new((0, 0)),
                 need_redraw: Cell::new(true),
@@ -126,10 +124,6 @@ mod imp {
 
                 self.obj().force_redraw();
             }
-        }
-
-        pub fn set_data_points_i32(&self, count: i32) {
-            self.set_data_points(count as u32)
         }
 
         fn set_horizontal_line_count(&self, count: u32) {
@@ -264,7 +258,7 @@ mod imp {
             };
 
             let Some(baze) = base_snapshot else {
-                g_warning!("MissionCenter", "Drawing was empty");
+                g_warning!("mc-graph-widget", "Drawing was empty");
                 return;
             };
 
@@ -340,7 +334,7 @@ mod imp {
             let native = match this.native() {
                 Some(native) => native,
                 None => {
-                    g_critical!("MissionCenter::GraphWidget", "Failed to get native");
+                    g_critical!("mc-graph-widget", "Failed to get native");
                     return;
                 }
             };
@@ -348,7 +342,7 @@ mod imp {
             let surface = match native.surface() {
                 Some(surface) => surface,
                 None => {
-                    g_critical!("MissionCenter::GraphWidget", "Failed to get surface");
+                    g_critical!("mc-graph-widget", "Failed to get surface");
                     return;
                 }
             };
@@ -367,42 +361,21 @@ mod imp {
     }
 }
 
-macro_rules! connect_setting {
-    ($self: ident, $settings: ident, $setting_key: literal, $settings_method: ident, $set_fn: ident) => {
-        $settings.connect_changed(Some($setting_key), {
-            let this = $self.downgrade();
-
-            move |settings, _| {
-                if let Some(this) = this.upgrade() {
-                    this.imp().$set_fn(settings.$settings_method($setting_key));
-                    this.force_redraw();
-                }
-            }
-        });
-
-        $self
-            .imp()
-            .$set_fn($settings.$settings_method($setting_key));
-    };
-}
-
 glib::wrapper! {
     pub struct GraphWidget(ObjectSubclass<imp::GraphWidget>)
         @extends gtk::Widget,
         @implements gtk::ConstraintTarget, gtk::Accessible, gtk::Buildable;
 }
 
+impl Default for GraphWidget {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GraphWidget {
-    pub fn new(settings: Option<&gio::Settings>) -> Self {
-        let obj: Self = glib::Object::new();
-
-        {
-            if let Some(settings) = settings {
-                obj.connect_to_settings(settings);
-            }
-        }
-
-        obj
+    pub fn new() -> Self {
+        glib::Object::new()
     }
 
     pub fn connect_signals(&self) {
@@ -696,49 +669,6 @@ impl GraphWidget {
         self.force_redraw();
 
         it
-    }
-
-    pub fn connect_to_settings(&self, settings: &gio::Settings) {
-        if self.imp().settings_inited.get() {
-            return;
-        }
-
-        self.imp().settings_inited.set(true);
-
-        connect_setting!(
-            self,
-            settings,
-            "performance-page-data-points",
-            int,
-            set_data_points_i32
-        );
-        connect_setting!(
-            self,
-            settings,
-            "performance-smooth-graphs",
-            boolean,
-            set_smooth_graphs
-        );
-        connect_setting!(
-            self,
-            settings,
-            "performance-sliding-graphs",
-            boolean,
-            set_do_animation
-        );
-    }
-
-    pub fn connect_to_smooth_settings(&self, settings: &gio::Settings) {
-        // create a lock to prevent re-connectiong?
-        self.imp().settings_inited.set(true);
-
-        connect_setting!(
-            self,
-            settings,
-            "performance-sliding-graphs",
-            boolean,
-            set_do_animation
-        );
     }
 
     /**

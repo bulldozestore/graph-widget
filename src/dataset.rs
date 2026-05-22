@@ -1,4 +1,4 @@
-/* performance_page/widgets/graph_widget_utils.rs
+/* src/dataset.rs
  *
  * Copyright 2026 Mission Center Developers
  *
@@ -25,8 +25,8 @@ use gtk::gsk::{FillRule, PathBuilder, Stroke};
 use gtk::prelude::SnapshotExt;
 use gtk::Snapshot;
 
-use crate::performance_page::widgets::GraphWidget;
-use crate::preferences::{MAX_POINTS, MIN_POINTS};
+use crate::widget::GraphWidget;
+use crate::{MAX_DATA_POINTS, MIN_DATA_POINTS};
 
 /// Per-frame animation snapshot delivered to graph widgets.
 #[derive(Clone, Copy, Debug)]
@@ -635,11 +635,11 @@ impl Dataset {
     }
 
     pub fn new_with_fill(v: f32) -> Self {
-        let data = vec![v; MAX_POINTS as usize];
+        let data = vec![v; MAX_DATA_POINTS];
         Self {
             data,
-            x_points: (0..MAX_POINTS as usize).map(|x| x as f32).collect(),
-            used_data: MIN_POINTS as usize,
+            x_points: (0..MAX_DATA_POINTS).map(|x| x as f32).collect(),
+            used_data: MIN_DATA_POINTS,
         }
     }
 
@@ -708,15 +708,15 @@ impl Dataset {
 
 impl Default for Dataset {
     fn default() -> Self {
-        let mut data = vec![f32::NAN; MAX_POINTS as usize];
+        let mut data = vec![f32::NAN; MAX_DATA_POINTS];
         if let Some(v) = data.first_mut() {
             // so there's no vertical drop on first refresh
             *v = 0.0
         }
         Self {
             data,
-            x_points: (0..MAX_POINTS as usize).map(|x| x as f32).collect(),
-            used_data: MIN_POINTS as usize,
+            x_points: (0..MAX_DATA_POINTS).map(|x| x as f32).collect(),
+            used_data: MIN_DATA_POINTS,
         }
     }
 }
