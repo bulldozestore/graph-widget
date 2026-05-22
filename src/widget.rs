@@ -36,9 +36,9 @@ use gtk::subclass::prelude::*;
 use gtk::Snapshot;
 use gtk::TextDirection;
 
-use crate::dataset::{
-    AnimationFrame, DatasetGroup, FillingSettings, RoundingSettings, ScalingSettings,
-};
+use crate::animation::AnimationFrame;
+use crate::dataset::DatasetGroup;
+use crate::scaling::{FillingSettings, RoundingSettings, ScalingSettings};
 
 const GRAPH_RADIUS: f32 = 7.;
 

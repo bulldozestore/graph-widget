@@ -18,13 +18,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+pub mod animation;
 pub mod dataset;
+pub mod scaling;
 pub mod widget;
 
-pub use dataset::{
-    AnimationFrame, DatasetGroup, DatasetSettings, FillingSettings, RoundingSettings,
-    ScalingSettings,
-};
+pub use animation::AnimationFrame;
+pub use dataset::{DatasetGroup, DatasetSettings};
+pub use scaling::{FillingSettings, RoundingSettings, ScalingSettings};
 pub use widget::GraphWidget;
 
 /// Maximum number of data points a single dataset can buffer.
