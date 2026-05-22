@@ -293,7 +293,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for GraphWidget {
-        const NAME: &'static str = "GraphWidget";
+        const NAME: &'static str = "McGraphWidget";
         type Type = super::GraphWidget;
         type ParentType = gtk::Widget;
     }
