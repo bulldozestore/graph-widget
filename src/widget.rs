@@ -664,8 +664,6 @@ impl GraphWidget {
 
         self.imp().data_sets.set(sets);
 
-        self.force_redraw();
-
         it
     }
 
