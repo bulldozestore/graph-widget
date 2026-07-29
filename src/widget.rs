@@ -36,9 +36,9 @@ use gtk::subclass::prelude::*;
 use gtk::Snapshot;
 use gtk::TextDirection;
 
-use crate::animation::AnimationFrame;
-use crate::dataset::DatasetGroup;
-use crate::scaling::{FillingSettings, RoundingSettings, ScalingSettings};
+use mc_graph_core::animation::AnimationFrame;
+use mc_graph_core::dataset::DatasetGroup;
+use mc_graph_core::scaling::{FillingSettings, RoundingSettings, ScalingSettings};
 
 const GRAPH_RADIUS: f32 = 7.;
 
@@ -248,7 +248,7 @@ mod imp {
                 let mut data_sets = self.data_sets.take();
                 let object = self.obj();
                 for values in &mut data_sets {
-                    values.plot(&snapshot, width, height, &*object);
+                    crate::render::plot_group(values, &snapshot, width, height, &*object);
                 }
                 self.data_sets.set(data_sets);
 
