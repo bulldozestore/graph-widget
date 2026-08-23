@@ -18,13 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use adw::gdk;
-use gtk::gsk::{FillRule, PathBuilder, Stroke};
-use gtk::prelude::SnapshotExt;
-use gtk::Snapshot;
-
 use crate::scaling::{FillingSettings, RoundingSettings, ScalingSettings};
-use crate::widget::GraphWidget;
 use crate::{MAX_DATA_POINTS, MIN_DATA_POINTS};
 
 #[derive(Clone)]
@@ -128,10 +122,10 @@ pub struct Dataset {
     pub used_data: usize,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct DatasetPoints {
-    x: f32,
-    y: f32,
+    pub x: f32,
+    pub y: f32,
 }
 
 impl DatasetGroup {
@@ -313,15 +307,21 @@ impl DatasetGroup {
             .for_each(|set| set.update_data_points(new_points));
     }
 
-    pub fn plot(&self, snapshot: &Snapshot, width: f32, height: f32, parent: &GraphWidget) {
+    /// Project every series onto a `width` x `height` canvas.
+    pub fn geometry(
+        &self,
+        width: f32,
+        height: f32,
+        point_spacing_factor: f32,
+    ) -> Option<Vec<Vec<DatasetPoints>>> {
         if !self.dataset_settings.visible {
-            return;
+            return None;
         }
 
         let mut dataset_points: Vec<Vec<DatasetPoints>> = self
             .datas
             .iter()
-            .map(|pts| pts.plot(width, height, &self.dataset_settings, parent))
+            .map(|pts| pts.plot(width, height, &self.dataset_settings, point_spacing_factor))
             .collect();
 
         dataset_points = match self.dataset_settings.scaling_settings {
@@ -352,165 +352,7 @@ impl DatasetGroup {
             _ => dataset_points,
         };
 
-        let color = parent.base_color();
-
-        let stroke_color = gdk::RGBA::new(color.red(), color.green(), color.blue(), 1.);
-        let fill_color = gdk::RGBA::new(
-            color.red(),
-            color.green(),
-            color.blue(),
-            self.dataset_settings.opacity,
-        );
-
-        let stroke = Stroke::new(1.);
-
-        if self.dataset_settings.dashed {
-            stroke.set_dash(&[5., 5.]);
-        }
-
-        for (set_index, set) in dataset_points.iter().enumerate() {
-            let set_split = set.split(|set| set.y.is_nan());
-
-            for set in set_split {
-                let path_builder = PathBuilder::new();
-
-                let (Some(first_point), Some(last_point)) = (set.first(), set.last()) else {
-                    continue;
-                };
-
-                path_builder.move_to(first_point.x, first_point.y);
-
-                let (mut lastx, mut lasty) = (first_point.x, first_point.y);
-
-                for point in set.iter().skip(1) {
-                    if parent.smooth_graphs() {
-                        let deltax = point.x - lastx;
-                        path_builder.cubic_to(
-                            lastx + deltax / 2f32,
-                            lasty,
-                            lastx + deltax / 2f32,
-                            point.y,
-                            point.x,
-                            point.y,
-                        );
-
-                        lastx = point.x;
-                        lasty = point.y;
-                    } else {
-                        path_builder.line_to(point.x, point.y);
-                    }
-                }
-
-                if self.dataset_settings.vertical_dropoff_lines {
-                    match self.dataset_settings.fill {
-                        FillingSettings::FillToBottom | FillingSettings::None => {
-                            path_builder.line_to(last_point.x, height);
-                            path_builder.line_to(first_point.x, height);
-                        }
-                        FillingSettings::FillToTop => {
-                            path_builder.line_to(last_point.x, 0.);
-                            path_builder.line_to(first_point.x, 0.);
-                        }
-                        FillingSettings::FillToZero => {
-                            if self.dataset_settings.low_watermark >= 0.
-                                || self.dataset_settings.low_watermark
-                                    >= self.dataset_settings.high_watermark
-                            {
-                                path_builder.line_to(last_point.x, height);
-                                path_builder.line_to(first_point.x, height);
-                            } else {
-                                let zeroheight = height * (self.dataset_settings.high_watermark)
-                                    / (self.dataset_settings.high_watermark
-                                        - self.dataset_settings.low_watermark);
-                                path_builder.line_to(last_point.x, zeroheight);
-                                path_builder.line_to(first_point.x, zeroheight);
-                            }
-                        }
-                    }
-
-                    path_builder.close();
-
-                    let path = path_builder.to_path();
-
-                    if self.dataset_settings.fill != FillingSettings::None
-                        && (self.dataset_settings.scaling_settings != ScalingSettings::Stacking
-                            || set_index == dataset_points.len() - 1)
-                    {
-                        snapshot.append_fill(&path, FillRule::Winding, &fill_color);
-                    }
-
-                    snapshot.append_stroke(&path, &stroke, &stroke_color);
-                } else {
-                    let line = path_builder.to_path();
-
-                    let path_builder = PathBuilder::new();
-
-                    path_builder.move_to(first_point.x, first_point.y);
-
-                    // builder.add_path(&line) doesn't work with the fill
-
-                    let (mut lastx, mut lasty) = (first_point.x, first_point.y);
-
-                    for point in set.iter().skip(1) {
-                        if parent.smooth_graphs() {
-                            let deltax = point.x - lastx;
-                            path_builder.cubic_to(
-                                lastx + deltax / 2f32,
-                                lasty,
-                                lastx + deltax / 2f32,
-                                point.y,
-                                point.x,
-                                point.y,
-                            );
-
-                            lastx = point.x;
-                            lasty = point.y;
-                        } else {
-                            path_builder.line_to(point.x, point.y);
-                        }
-                    }
-
-                    match self.dataset_settings.fill {
-                        FillingSettings::FillToBottom | FillingSettings::None => {
-                            path_builder.line_to(last_point.x, height);
-                            path_builder.line_to(first_point.x, height);
-                        }
-                        FillingSettings::FillToTop => {
-                            path_builder.line_to(last_point.x, 0.);
-                            path_builder.line_to(first_point.x, 0.);
-                        }
-                        FillingSettings::FillToZero => {
-                            if self.dataset_settings.low_watermark >= 0.
-                                || self.dataset_settings.low_watermark
-                                    >= self.dataset_settings.high_watermark
-                            {
-                                path_builder.line_to(last_point.x, height);
-                                path_builder.line_to(first_point.x, height);
-                            } else {
-                                let zeroheight = height * (self.dataset_settings.high_watermark)
-                                    / (self.dataset_settings.high_watermark
-                                        - self.dataset_settings.low_watermark);
-                                path_builder.line_to(last_point.x, zeroheight);
-                                path_builder.line_to(first_point.x, zeroheight);
-                            }
-                        }
-                    }
-
-                    path_builder.close();
-
-                    let path = path_builder.to_path();
-
-                    if self.dataset_settings.fill != FillingSettings::None
-                        && (self.dataset_settings.scaling_settings != ScalingSettings::Stacking
-                            || set_index == dataset_points.len() - 1)
-                    {
-                        snapshot.append_fill(&path, FillRule::Winding, &fill_color);
-                    }
-
-                    snapshot.append_stroke(&line, &stroke, &stroke_color);
-                }
-            }
-        }
+        Some(dataset_points)
     }
 }
 
@@ -573,12 +415,12 @@ impl Dataset {
         width: f32,
         height: f32,
         settings: &DatasetSettings,
-        parent: &GraphWidget,
+        point_spacing_factor: f32,
     ) -> Vec<DatasetPoints> {
         let val_min = settings.low_watermark;
         let val_max = settings.high_watermark.max(val_min + 1.);
 
-        let spacing = width * parent.point_spacing_factor();
+        let spacing = width * point_spacing_factor;
 
         let points: Vec<_> = self
             .x_points

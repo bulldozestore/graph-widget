@@ -18,18 +18,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-pub mod animation;
-pub mod dataset;
-pub mod scaling;
+pub mod render;
 pub mod widget;
 
-pub use animation::AnimationFrame;
-pub use dataset::{DatasetGroup, DatasetSettings};
-pub use scaling::{FillingSettings, RoundingSettings, ScalingSettings};
+// Re-exported so consumers of this crate need not depend on core directly.
+pub use mc_graph_core::{
+    animation, dataset, scaling, AnimationFrame, Dataset, DatasetGroup, DatasetPoints,
+    DatasetSettings, FillingSettings, RoundingSettings, ScalingSettings, MAX_DATA_POINTS,
+    MIN_DATA_POINTS,
+};
 pub use widget::GraphWidget;
-
-/// Maximum number of data points a single dataset can buffer.
-pub const MAX_DATA_POINTS: usize = 600;
-
-/// Default initial number of visible data points in a fresh dataset.
-pub const MIN_DATA_POINTS: usize = 10;
