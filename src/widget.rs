@@ -159,7 +159,7 @@ mod imp {
         #[inline]
         fn draw_outline(&self, snapshot: &Snapshot, bounds: &gsk::RoundedRect, color: &gdk::RGBA) {
             let stroke_color = gdk::RGBA::new(color.red(), color.green(), color.blue(), 1.);
-            snapshot.append_border(&bounds, &[1.; 4], &[stroke_color.clone(); 4]);
+            snapshot.append_border(bounds, &[1.; 4], &[stroke_color; 4]);
         }
 
         #[inline]
@@ -248,7 +248,7 @@ mod imp {
                 let mut data_sets = self.data_sets.take();
                 let object = self.obj();
                 for values in &mut data_sets {
-                    crate::render::plot_group(values, &snapshot, width, height, &*object);
+                    crate::render::plot_group(values, &snapshot, width, height, &object);
                 }
                 self.data_sets.set(data_sets);
 
@@ -384,9 +384,7 @@ impl GraphWidget {
             let dcr = obj.downgrade();
 
             move |_| {
-                let Some(obj) = dcr.upgrade() else {
-                    return None;
-                };
+                let obj = dcr.upgrade()?;
 
                 let width = obj.width() as f32;
                 let height = obj.height() as f32;
@@ -486,7 +484,7 @@ impl GraphWidget {
         self.imp().data_sets.set(data);
     }
 
-    fn apply_followings(data: &mut Vec<DatasetGroup>) {
+    fn apply_followings(data: &mut [DatasetGroup]) {
         loop {
             let mut breaking = true;
 
@@ -516,11 +514,11 @@ impl GraphWidget {
                 self.set_animation_progress(ticks.progress);
                 self.imp().scroll_offset.set(ticks.grid_offset);
                 self.force_redraw();
-            } else if self.do_animation() {
-                if ticks.progress > self.animation_progress() + ANIMATION_LOCKOUT {
-                    self.set_animation_progress(ticks.progress);
-                    self.queue_draw();
-                }
+            } else if self.do_animation()
+                && ticks.progress > self.animation_progress() + ANIMATION_LOCKOUT
+            {
+                self.set_animation_progress(ticks.progress);
+                self.queue_draw();
             }
         } else if ticks.progress == 0. {
             self.imp().need_redraw.set(true);

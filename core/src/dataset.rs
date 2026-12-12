@@ -49,6 +49,12 @@ pub struct DatasetGroup {
     pub datas: Vec<Dataset>,
 }
 
+impl Default for DatasetGroup {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DatasetGroup {
     pub fn new() -> Self {
         Self {
@@ -135,7 +141,7 @@ impl DatasetGroup {
         }
     }
 
-    pub fn add_data(&mut self, points: &Vec<f32>) {
+    pub fn add_data(&mut self, points: &[f32]) {
         self.grow_to(points.len());
 
         for (idx, set) in points.iter().enumerate() {
@@ -216,7 +222,7 @@ impl DatasetGroup {
     fn get_minimum(&self) -> f32 {
         self.datas
             .iter()
-            .filter_map(|set| set.get_data_removed().iter().map(|f| *f).reduce(f32::min))
+            .filter_map(|set| set.get_data_removed().iter().copied().reduce(f32::min))
             .reduce(f32::min)
             .unwrap_or(self.dataset_settings.low_watermark)
     }
@@ -224,7 +230,7 @@ impl DatasetGroup {
     fn get_maximum(&self) -> f32 {
         self.datas
             .iter()
-            .filter_map(|set| set.get_data_removed().iter().map(|f| *f).reduce(f32::max))
+            .filter_map(|set| set.get_data_removed().iter().copied().reduce(f32::max))
             .reduce(f32::max)
             .unwrap_or(self.dataset_settings.high_watermark)
     }
@@ -409,11 +415,7 @@ impl Dataset {
     }
 
     pub fn get_data(&self) -> Vec<f32> {
-        self.data
-            .iter()
-            .take(self.used_data)
-            .map(|v| v.clone())
-            .collect()
+        self.data.iter().take(self.used_data).copied().collect()
     }
 
     pub fn get_data_removed(&self) -> Vec<f32> {
@@ -421,7 +423,7 @@ impl Dataset {
             .iter()
             .take(self.used_data)
             .filter(|v| v.is_normal())
-            .map(|v| v.clone())
+            .copied()
             .collect()
     }
 
@@ -433,7 +435,7 @@ impl Dataset {
                 if !v.is_normal() && !(v.is_nan() || v == &0.0) {
                     low_watermark
                 } else {
-                    v.clone()
+                    *v
                 }
             })
             .collect()
@@ -494,7 +496,7 @@ mod tests {
         group.set_datasets(0);
         assert_eq!(group.datas.len(), 1);
 
-        group.add_data(&vec![7.0; 12]);
+        group.add_data(&[7.0; 12]);
 
         assert_eq!(group.datas.len(), 12);
         for set in &group.datas {
@@ -507,7 +509,7 @@ mod tests {
         let mut group = DatasetGroup::new();
         group.set_datasets(4);
 
-        group.add_data(&vec![1.0, 2.0]);
+        group.add_data(&[1.0, 2.0]);
 
         assert_eq!(group.datas.len(), 4);
         assert_eq!(group.datas[0].get_data()[0], 1.0);
@@ -522,7 +524,7 @@ mod tests {
         let mut group = DatasetGroup::new();
         group.update_data_points(42);
 
-        group.add_data(&vec![1.0; 3]);
+        group.add_data(&[1.0; 3]);
 
         let first = &group.datas[0];
         for set in &group.datas[1..] {
