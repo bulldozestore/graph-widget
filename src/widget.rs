@@ -24,7 +24,6 @@ use glib::{ParamSpec, Properties, Value};
 use gtk::gdk;
 use gtk::gdk::prelude::*;
 use gtk::glib;
-use gtk::glib::g_warning;
 use gtk::glib::subclass::prelude::*;
 use gtk::glib::subclass::Signal;
 use gtk::graphene;
@@ -258,7 +257,7 @@ mod imp {
             };
 
             let Some(baze) = base_snapshot else {
-                g_warning!("mc-graph-widget", "Drawing was empty");
+                self.draw_outline(snapshot, &bounds, &base_color);
                 return;
             };
 
