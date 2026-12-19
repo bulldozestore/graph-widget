@@ -508,7 +508,7 @@ impl GraphWidget {
     }
 
     pub fn update_animation(&self, ticks: AnimationFrame) -> bool {
-        if self.is_visible() {
+        if self.is_mapped() {
             if ticks.progress == 0. {
                 self.set_animation_progress(ticks.progress);
                 self.imp().scroll_offset.set(ticks.grid_offset);
